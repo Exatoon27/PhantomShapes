@@ -4,12 +4,12 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents
 import net.fabricmc.fabric.api.event.player.UseBlockCallback
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.state.level.CameraRenderState
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.network.chat.Component
 import net.minecraft.world.InteractionResult
@@ -69,35 +69,35 @@ object PhantomShapesClient : ClientModInitializer {
         )
     )
 
-    override fun onInitializeClient() {
-        // Drawn last like the original (WorldRenderEvents.END), so water and other translucent blocks show through
-        LevelRenderEvents.AFTER_RENDER_PASS.register { context ->
-            while (true) retiredBuffers.poll()?.close() ?: break
-            if (!options.renderShapes) return@register
+    // Called by LevelRendererMixin: after the main pass and, with Improved Transparency, after the OIT composite, so
+    // water and other translucent blocks no longer cover the shapes
+    @JvmStatic
+    fun renderShapes(camera: CameraRenderState) {
+        while (true) retiredBuffers.poll()?.close() ?: break
+        if (!options.renderShapes) return
 
-            val camera = context.levelState().cameraRenderState
-
-            if (options.drawMode != Options.DrawMode.EDGES) {
-                // Sort shapes from farthest to nearest to ensure correct rendering order to retain correct transparency
-                // when looking through multiple shapes
-                shapes.sortByDescending { it.pos.distanceToSqr(camera.pos) }
-            }
-
-            val renderDistance = client.options.renderDistance().get() * 16
-            val visible = mutableListOf<Pair<Shape, ShapeBuffers>>()
-            for (shape in shapes) {
-                // Skip rendering if the shape is disabled or too far away
-                if (!shape.enabled || shape.pos.distanceTo(camera.pos) > renderDistance) continue
-                val buffers = shapeBuffers(shape) ?: continue
-
-                val b = buffers.mesh.bounds
-                val pos = shape.pos
-                val box = AABB(pos.x + b[0], pos.y + b[1], pos.z + b[2], pos.x + b[3], pos.y + b[4], pos.z + b[5])
-                if (camera.cullFrustum.isVisible(box)) visible += shape to buffers
-            }
-            RenderUtil.drawShapes(visible, camera.pos)
+        if (options.drawMode != Options.DrawMode.EDGES) {
+            // Sort shapes from farthest to nearest to ensure correct rendering order to retain correct transparency
+            // when looking through multiple shapes
+            shapes.sortByDescending { it.pos.distanceToSqr(camera.pos) }
         }
 
+        val renderDistance = client.options.renderDistance().get() * 16
+        val visible = mutableListOf<Pair<Shape, ShapeBuffers>>()
+        for (shape in shapes) {
+            // Skip rendering if the shape is disabled or too far away
+            if (!shape.enabled || shape.pos.distanceTo(camera.pos) > renderDistance) continue
+            val buffers = shapeBuffers(shape) ?: continue
+
+            val b = buffers.mesh.bounds
+            val pos = shape.pos
+            val box = AABB(pos.x + b[0], pos.y + b[1], pos.z + b[2], pos.x + b[3], pos.y + b[4], pos.z + b[5])
+            if (camera.cullFrustum.isVisible(box)) visible += shape to buffers
+        }
+        RenderUtil.drawShapes(visible, camera.pos)
+    }
+
+    override fun onInitializeClient() {
         // Listen for block break events to update rendered shape blocks
         ClientPlayerBlockBreakEvents.AFTER.register { _, _, blockPos, _ ->
             if (!options.renderShapes || options.drawOnBlocks) return@register
