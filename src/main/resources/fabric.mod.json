@@ -15,6 +15,9 @@
     "sources": "https://github.com/UltimateDoge5/PhantomShapes"
   },
   "environment": "client",
+  "mixins": [
+    "phantomshapes.client.mixins.json"
+  ],
   "entrypoints": {
     "client": [
       {
