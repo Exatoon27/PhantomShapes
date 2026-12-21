@@ -36,7 +36,7 @@ class ColorSquare(
         return 16
     }
 
-    override fun extractWidgetRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractWidgetRenderState(graphics: GuiGraphicsExtractor) {
         graphics.outline(x, y, 16, 16, ARGB.color(140, 255, 255, 255))
         graphics.fill(x + 1, y + 1, x + 15, y + 15, color.rgb)
     }

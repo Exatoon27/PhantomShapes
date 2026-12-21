@@ -37,7 +37,7 @@ class ShapesScreen(private val parent: Screen?, internal val shapes: MutableList
         closeBtn =
             Button.builder(CommonComponents.GUI_DONE) { onClose() }.bounds(width / 2 + 5, height - 40, 200, 20).build()
 
-        val settingsBtn = Button.Builder(Component.literal("Settings")) {
+        val settingsBtn = Button.builder(Component.literal("Settings")) {
             minecraft.gui.setScreen(SettingsScreen.generateScreen(this))
         }
             .tooltip(Tooltip.create(Component.literal("Settings of the mod")))
@@ -148,8 +148,8 @@ class ShapesScreen(private val parent: Screen?, internal val shapes: MutableList
         }.size(50, 20).build())
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta)
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        super.extractRenderState(graphics)
         graphics.centeredText(font, title, width / 2, 20, Color.WHITE.rgb)
 
         for (i in rowsBgCords.indices) {

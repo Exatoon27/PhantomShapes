@@ -1,12 +1,12 @@
 package org.pkozak.screen
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.layouts.FrameLayout
 import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.network.chat.Component
 import net.minecraft.util.CommonColors
 import net.minecraft.util.ARGB
@@ -221,8 +221,8 @@ class ShapeEditorScreen(private val parent: ShapesScreen, private val editedShap
         addRenderableWidget(blueInput!!)
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta)
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        super.extractRenderState(graphics)
         graphics.centeredText(
             font,
             if (editedShape != null) "Editing shape - ${editedShape.name}" else "Create a new shape",
@@ -272,7 +272,7 @@ class ShapeEditorScreen(private val parent: ShapesScreen, private val editedShap
 
         // Render the shape type next to the button
         graphics.blitSprite(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             Shape.getIcon(shapeType),
             shapeTypeInput!!.x + 62,
             shapeTypeInput!!.y - 1,

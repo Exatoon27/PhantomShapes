@@ -1,12 +1,12 @@
 package org.pkozak.util
 
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
 import com.mojang.renderpearl.api.pipeline.DepthStencilState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.renderpearl.api.pipeline.CompareOp
 import com.mojang.renderpearl.api.commands.RenderPass
@@ -14,10 +14,14 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.BufferBuilder
 import com.mojang.blaze3d.vertex.ByteBufferBuilder
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
-import com.mojang.renderpearl.api.vertex.VertexFormat
+import com.mojang.blaze3d.vertex.VertexFormat
+import com.mojang.renderpearl.api.pipeline.BlendFunction
+import net.minecraft.client.renderer.RenderPassLayouts
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.renderer.BindGroupLayouts
+import net.minecraft.client.renderer.pipeline.RenderPipelines
+import net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant
 import net.minecraft.resources.Identifier
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector4f
@@ -80,22 +84,29 @@ class RenderUtil {
     companion object {
         // Faces are drawn twice: depth only, then color only where the depth matches. Just the surface nearest to the
         // camera gets color, one translucent layer like the original, whatever order the faces are in.
-        private val FACES_DEPTH: RenderPipeline = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath("phantomshapes", "pipeline/shape_faces_depth"))
-                .withColorTargetState(ColorTargetState(Optional.empty(), ColorTargetState.DEFAULT.format(), ColorTargetState.WRITE_NONE))
-                .withDepthStencilState(DepthStencilState.DEFAULT)
-                .withCull(true)
-                .build()
-        )
+        // 26.4 dropped DEBUG_FILLED_SNIPPET, so the shared part is rebuilt from vanilla's debug quads
+        // (RenderPipelines.debugPrimitive). That snippet used to bring translucent blending, so FACES_COLOR asks for it.
+        private val FACES_SNIPPET: RenderPipeline.Snippet = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withVertexShader("core/position_color")
+            .withFragmentShader("core/position_color")
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withCull(true)
+            .buildSnippet()
+            
+        private val FACES_DEPTH: RenderPipeline = RenderPipeline.builder(FACES_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath("phantomshapes", "pipeline/shape_faces_depth"))
+            .withColorTargetState(ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE))
+            .withDepthStencilState(DepthStencilState.DEFAULT)
+            .build()
 
-        private val FACES_COLOR: RenderPipeline = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath("phantomshapes", "pipeline/shape_faces_color"))
-                .withDepthStencilState(DepthStencilState(CompareOp.EQUAL, false))
-                .withCull(true)
-                .build()
-        )
+        private val FACES_COLOR: RenderPipeline = RenderPipeline.builder(FACES_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath("phantomshapes", "pipeline/shape_faces_color"))
+            .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withDepthStencilState(DepthStencilState(CompareOp.EQUAL, false))
+            .build()
 
         init {
             // Iris draws pipelines it has no program for with the vanilla shader, which shader packs paint over. Hand
@@ -131,7 +142,7 @@ class RenderUtil {
             val topology: PrimitiveTopology,
             val indexCount: Int
         ) {
-            val pipeline = RenderSystem.getCompiledPipeline(pipeline)
+            val pipeline = RenderSystem.getCompiledPipeline(pipeline, RenderPassLayouts.COLOR_DEPTH.subpass(0))
         }
 
         // Copy of the scene depth, put back after each shape so shapes never hide one another and the scene depth stays
@@ -162,13 +173,15 @@ class RenderUtil {
                 if (options.drawMode != Options.DrawMode.FACES && options.outlineOpacity > 0) {
                     val lines = buffers.lineBuffer(options.outlineOpacity) ?: continue
                     val transform = RenderSystem.getDynamicUniforms().writeTransform(modelView, Vector4f(red, green, blue, 1f))
-                    draws += Draw(RenderPipelines.LINES, transform, lines.first, PrimitiveTopology.LINES, lines.second)
+                    draws += Draw(RenderPipelines.lines(
+                        RenderPipelines.LinesParameters(LineRenderPipelineVariant.TRANSLUCENT_NO_DEPTH_WRITE, null)
+                    ), transform, lines.first, PrimitiveTopology.LINES, lines.second)
                 }
             }
             val all = perShape.flatten()
             if (all.isEmpty()) return
             // Grow the shared index buffers now: growing replaces the buffer, which can't happen mid-pass
-            for ((topology, group) in all.groupBy { it.topology }) {
+            for ([topology, group] in all.groupBy { it.topology }) {
                 RenderSystem.getSequentialBuffer(topology).getBuffer(group.maxOf { it.indexCount })
             }
 
@@ -181,7 +194,7 @@ class RenderUtil {
             for (draws in perShape) {
                 if (draws.isEmpty()) continue
                 RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    { "PhantomShapes" }, target.colorTextureView!!, Optional.empty(), target.depthTextureView, OptionalDouble.empty()
+                    { "PhantomShapes" }, RenderPassLayouts.COLOR_DEPTH, target.colorTextureView!!, Optional.empty(), target.depthTextureView, OptionalDouble.empty()
                 ).use { pass -> draws.forEach { draw(pass, it) } }
                 target.copyDepthFrom(saved)
             }

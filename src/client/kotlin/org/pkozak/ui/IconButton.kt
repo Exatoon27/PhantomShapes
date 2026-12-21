@@ -5,19 +5,19 @@ import net.minecraft.client.gui.narration.NarrationElementOutput
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.client.input.InputWithModifiers
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 
 class IconButton(
     x: Int, y: Int, width: Int, height: Int, var icon: Identifier?, private var iconPressAction: (IconButton) -> Unit
 ) : AbstractButton(x, y, width, height, Component.empty()) {
-    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractContents(graphics: GuiGraphicsExtractor) {
         extractDefaultSprite(graphics)
         icon?.let {
             val x = x + width / 2 - 8
             val y = y + height / 2 - 8
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, it, x, y, 16, 16)
+            graphics.blitSprite(GuiPipeline.TEXTURED, it, x, y, 16, 16)
         }
     }
 

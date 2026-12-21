@@ -71,7 +71,7 @@ object PhantomShapesClient : ClientModInitializer {
 
     override fun onInitializeClient() {
         // Drawn last like the original (WorldRenderEvents.END), so water and other translucent blocks show through
-        LevelRenderEvents.END_MAIN.register { context ->
+        LevelRenderEvents.AFTER_RENDER_PASS.register { context ->
             while (true) retiredBuffers.poll()?.close() ?: break
             if (!options.renderShapes) return@register
 

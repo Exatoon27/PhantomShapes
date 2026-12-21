@@ -104,7 +104,7 @@ class ShapeRotationInput(private val axis: Axis, private val showLabel: Boolean)
         X, Y, Z
     }
 
-    override fun extractContents(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+    override fun extractContents(graphics: GuiGraphicsExtractor) {
         extractDefaultSprite(graphics)
 
         graphics.centeredText(
