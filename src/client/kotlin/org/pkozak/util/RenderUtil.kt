@@ -1,20 +1,20 @@
 package org.pkozak.util
 
-import com.mojang.blaze3d.GpuFormat
-import com.mojang.blaze3d.PrimitiveTopology
-import com.mojang.blaze3d.buffers.GpuBuffer
-import com.mojang.blaze3d.buffers.GpuBufferSlice
-import com.mojang.blaze3d.pipeline.ColorTargetState
-import com.mojang.blaze3d.pipeline.DepthStencilState
-import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.renderpearl.api.GpuFormat
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
+import com.mojang.renderpearl.api.buffers.GpuBuffer
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice
+import com.mojang.renderpearl.api.pipeline.ColorTargetState
+import com.mojang.renderpearl.api.pipeline.DepthStencilState
+import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import com.mojang.blaze3d.pipeline.TextureTarget
-import com.mojang.blaze3d.platform.CompareOp
-import com.mojang.blaze3d.systems.RenderPass
+import com.mojang.renderpearl.api.pipeline.CompareOp
+import com.mojang.renderpearl.api.commands.RenderPass
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.BufferBuilder
 import com.mojang.blaze3d.vertex.ByteBufferBuilder
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
-import com.mojang.blaze3d.vertex.VertexFormat
+import com.mojang.renderpearl.api.vertex.VertexFormat
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.RenderPipelines
@@ -125,12 +125,14 @@ class RenderUtil {
         }
 
         private class Draw(
-            val pipeline: RenderPipeline,
+            pipeline: RenderPipeline,
             val transform: GpuBufferSlice,
             val vertices: GpuBuffer,
             val topology: PrimitiveTopology,
             val indexCount: Int
-        )
+        ) {
+            val pipeline = RenderSystem.getCompiledPipeline(pipeline)
+        }
 
         // Copy of the scene depth, put back after each shape so shapes never hide one another and the scene depth stays
         // clean for whatever is drawn after us. Restoring the main depth (rather than drawing into a copy) also works
@@ -141,7 +143,7 @@ class RenderUtil {
         fun drawShapes(shapes: List<Pair<Shape, ShapeBuffers>>, camera: Vec3) {
             // Uploads and uniform writes are not allowed inside a render pass, so prepare every draw first
             val perShape = mutableListOf<List<Draw>>()
-            for ((shape, buffers) in shapes) {
+            for ([shape, buffers] in shapes) {
                 val draws = mutableListOf<Draw>()
                 perShape += draws
                 val modelView = RenderSystem.getModelViewMatrixCopy()
@@ -171,7 +173,7 @@ class RenderUtil {
             }
 
             val target = Minecraft.getInstance().gameRenderer.mainRenderTarget()
-            val saved = sceneDepth ?: TextureTarget("PhantomShapes depth", target.width, target.height, true, GpuFormat.RGBA8_UNORM)
+            val saved = sceneDepth ?: TextureTarget("PhantomShapes depth", target.width, target.height, GpuFormat.RGBA8_UNORM, target.depthTexture!!.format)
                 .also { sceneDepth = it }
             if (saved.width != target.width || saved.height != target.height) saved.resize(target.width, target.height)
             saved.copyDepthFrom(target)

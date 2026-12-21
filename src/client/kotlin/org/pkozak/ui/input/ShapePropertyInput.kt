@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.EditBox
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 import java.util.function.Consumer
 import kotlin.math.min
 
@@ -114,11 +113,10 @@ class ShapePropertyInput(textRenderer: Font, private val placeholder: String, va
         // Check for error first, after this we can be sure that the value is a number
         if (checkForError() !== null) return false
 
-        val window = Minecraft.getInstance().window
-        val isCtrlPressed = InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL) ||
-                InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL)
-        val isShiftPressed = InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT) ||
-                InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT)
+        val isCtrlPressed = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) ||
+                InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)
+        val isShiftPressed = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) ||
+                InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)
 
         // Before we change the value, we need to check if the value is within the constraints
         if (verticalAmount > 0.0) {

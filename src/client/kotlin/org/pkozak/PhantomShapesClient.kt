@@ -16,7 +16,6 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.core.BlockPos
 import net.minecraft.resources.Identifier
 import net.minecraft.world.phys.AABB
-import org.lwjgl.glfw.GLFW
 import org.pkozak.screen.ShapesScreen
 import org.pkozak.shape.Shape
 import org.pkozak.util.RenderUtil
@@ -48,15 +47,15 @@ object PhantomShapesClient : ClientModInitializer {
 
     private var menuKeyBinding = KeyMappingHelper.registerKeyMapping(
         KeyMapping(
-            "key.phantomshapes.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category
+            "key.phantomshapes.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category
         )
     )
 
     private val toggleRenderKeyBinding = KeyMappingHelper.registerKeyMapping(
         KeyMapping(
             "key.phantomshapes.toggle_render",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_UNKNOWN,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.UNKNOWN.value,
             category
         )
     )
@@ -64,8 +63,8 @@ object PhantomShapesClient : ClientModInitializer {
     private var rerenderShapesKeyBinding = KeyMappingHelper.registerKeyMapping(
         KeyMapping(
             "key.phantomshapes.rerender_shapes",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_UNKNOWN,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.UNKNOWN.value,
             category
         )
     )
